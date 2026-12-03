@@ -943,14 +943,14 @@
     <!-- SETUP -->
     <div id="pin-setup" style="display:none;">
       <div class="pin-title">Buat PIN Laci</div>
-      <div class="pin-sub">Minimal 6 karakter. Ini satu-satunya kunci untuk membuka lacimu — tidak ada pemulihan jika lupa.</div>
+      <div class="pin-sub">Minimal 6 digit angka. Ini satu-satunya kunci untuk membuka lacimu — tidak ada pemulihan jika lupa.</div>
       <div class="form-row">
         <label class="form-label">Buat PIN</label>
-        <input id="s-pin1" type="password" class="inp" placeholder="Buat PIN..." autocomplete="new-password" />
+        <input id="s-pin1" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="Buat PIN..." autocomplete="new-password" />
       </div>
       <div class="form-row">
         <label class="form-label">Konfirmasi PIN</label>
-        <input id="s-pin2" type="password" class="inp" placeholder="Ulangi PIN..." autocomplete="new-password" />
+        <input id="s-pin2" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="Ulangi PIN..." autocomplete="new-password" />
         <div id="s-err" class="form-err"></div>
       </div>
       <button id="btn-setup" class="btn btn-primary" style="width:100%;padding:12px;" data-action="setup">
@@ -969,7 +969,7 @@
       <div class="pin-sub">Masukkan PIN untuk membuka lacimu.</div>
       <div class="pin-dots" id="pin-dots"></div>
       <div class="form-row">
-        <input id="l-pin" type="password" class="inp" placeholder="Masukkan PIN..."
+        <input id="l-pin" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="Masukkan PIN..."
           style="text-align:center;letter-spacing:0.25em;font-size:1.1rem;"
           autocomplete="current-password" maxlength="64" />
         <div id="l-err" class="form-err"></div>
@@ -1250,15 +1250,15 @@
     </div>
     <div class="form-row">
       <label class="form-label">PIN Lama</label>
-      <input id="cp-old" type="password" class="inp" placeholder="PIN saat ini..." />
+      <input id="cp-old" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="PIN saat ini..." />
     </div>
     <div class="form-row">
       <label class="form-label">PIN Baru</label>
-      <input id="cp-n1" type="password" class="inp" placeholder="PIN baru (min. 6 karakter)..." />
+      <input id="cp-n1" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="PIN baru (min. 6 digit)..." />
     </div>
     <div class="form-row">
       <label class="form-label">Konfirmasi PIN Baru</label>
-      <input id="cp-n2" type="password" class="inp" placeholder="Ulangi PIN baru..." />
+      <input id="cp-n2" type="password" inputmode="numeric" pattern="[0-9]*" class="inp" placeholder="Ulangi PIN baru..." />
       <div id="cp-err" class="form-err"></div>
     </div>
     <div style="display:flex;gap:8px;">
