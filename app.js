@@ -85,6 +85,20 @@ const SCHEMA = {
   }
 };
 
+/* Pengelompokan khusus tampilan Mobile */
+const MOBILE_GROUPS = {
+  personal: {
+    label: 'Personal',
+    sub  : 'Identitas kependudukan, kendaraan, dan pasfoto resmi',
+    secs : ['identitas', 'mobilitas', 'pasfoto']
+  },
+  profesional: {
+    label: 'Profesional',
+    sub  : 'Ijazah, sertifikasi, dan dokumen pendukung karir',
+    secs : ['legalitas', 'pendidikan', 'sertifikasi']
+  }
+};
+
 /* ═══ STATE ═══ */
 const S = {
   key   : null, kdfSalt: null,
@@ -604,7 +618,7 @@ const App = {
     document.querySelectorAll(`[data-sec="${secId}"]`).forEach(n=>n.classList.add('active'));
 
     S.sec=secId;
-    const m=SCHEMA[secId];
+    const m = SCHEMA[secId] || MOBILE_GROUPS[secId];
     $('sec-title').textContent=m?.label||secId;
     $('sec-sub').textContent=m?.sub||'';
     App.render(secId);
@@ -614,9 +628,35 @@ const App = {
 
   /* ── RENDER ── */
   render(secId){
-    const schema=SCHEMA[secId]; if(!schema) return;
     const container=$(`sec-${secId}`); if(!container) return;
 
+    if(MOBILE_GROUPS[secId]){
+      const grp = MOBILE_GROUPS[secId];
+      let hasCv = false;
+      container.innerHTML = grp.secs.map(subKey => {
+        const subSchema = SCHEMA[subKey];
+        if(!subSchema) return '';
+        if(subKey === 'legalitas'){
+          hasCv = true;
+          const rest = subSchema.docs.filter(d => d.id !== 'cv');
+          return `
+            <div class="subsection-title">Curriculum Vitae</div>
+            <div id="cv-list" style="margin-bottom:12px;"></div>
+            <div class="subsection-title">${esc(subSchema.label)}</div>
+            <div class="doc-grid">${rest.map(d => App._card(d)).join('')}</div>
+          `;
+        }
+        return `
+          <div class="subsection-title">${esc(subSchema.label)}</div>
+          <div class="doc-grid">${subSchema.docs.map(d => App._card(d)).join('')}</div>
+        `;
+      }).join('');
+      if(hasCv) App._renderCv();
+      setTimeout(()=>lucide.createIcons(),40);
+      return;
+    }
+
+    const schema=SCHEMA[secId]; if(!schema) return;
     if(secId==='home'){
       App._renderHome(container);
     } else if(secId==='legalitas'){
@@ -630,35 +670,61 @@ const App = {
   _renderHome(container){
     const total = Object.keys(S.vault).length;
     const uName = localStorage.getItem('sv_uname') || 'Pengguna';
-
-    let filledSecs = new Set();
-    for(const docId of Object.keys(S.vault)){
-      for(const [secKey, secDef] of Object.entries(SCHEMA)){
-        if(secDef.docs && secDef.docs.find(d=>d.id===docId)){
-          filledSecs.add(secKey); break;
-        }
-      }
-    }
-
-    const icons = { identitas:'id-card', mobilitas:'car', legalitas:'briefcase', pendidikan:'graduation-cap', sertifikasi:'award', pasfoto:'image' };
+    const isMobile = window.innerWidth <= 768;
 
     let htmlAkses = '';
-    if(filledSecs.size > 0){
-      const activeSecs = Array.from(filledSecs).slice(0, 3);
-      htmlAkses = activeSecs.map(secKey => {
-        const def = SCHEMA[secKey];
-        return `<div class="doc-card" style="cursor:pointer;" data-action="nav" data-sec="${esc(secKey)}">
-          <div class="card-icon-wrap filled"><i data-lucide="${icons[secKey]||'folder'}" style="width:16px;height:16px;"></i></div>
-          <div class="card-label" style="margin-top:8px;">${esc(def.label)}</div>
-          <div class="card-hint">Ketuk untuk membuka kategori</div>
+    if(isMobile){
+      const icons = { personal:'id-card', profesional:'briefcase' };
+      const subHints = {
+        personal   : 'KTP, KK, NPWP, BPJS, SIM, STNK & Pasfoto',
+        profesional: 'CV, SKCK, Ijazah, Transkrip & Sertifikasi'
+      };
+      htmlAkses = ['personal', 'profesional'].map(gKey => {
+        const def = MOBILE_GROUPS[gKey];
+        const allDocs = def.secs.flatMap(sk => SCHEMA[sk]?.docs || []);
+        const filledCount = allDocs.filter(d => {
+          const item = S.vault[d.id];
+          return !!(item?.value || item?.files?.length);
+        }).length;
+
+        return `<div class="doc-card" style="cursor:pointer;" data-action="nav" data-sec="${esc(gKey)}">
+          <div class="card-header">
+            <div class="card-icon-wrap filled"><i data-lucide="${icons[gKey]}" style="width:16px;height:16px;"></i></div>
+            <span style="font-size:0.72rem; color:var(--accent-2); background:var(--accent-bg); border:1px solid rgba(74,210,229,0.22); padding:2px 9px; border-radius:20px;">${filledCount}/${allDocs.length} terisi</span>
+          </div>
+          <div class="card-label" style="margin-top:4px;">${esc(def.label)}</div>
+          <div class="card-hint">${subHints[gKey]}</div>
         </div>`;
       }).join('');
     } else {
-      htmlAkses = `<div class="doc-card" style="cursor:pointer;" data-action="nav" data-sec="identitas">
-        <div class="card-icon-wrap filled"><i data-lucide="id-card" style="width:16px;height:16px;"></i></div>
-        <div class="card-label" style="margin-top:8px;">Identitas &amp; Kependudukan</div>
-        <div class="card-hint">Mulai simpan KTP, KK, atau NPWP</div>
-      </div>`;
+      let filledSecs = new Set();
+      for(const docId of Object.keys(S.vault)){
+        for(const [secKey, secDef] of Object.entries(SCHEMA)){
+          if(secDef.docs && secDef.docs.find(d=>d.id===docId)){
+            filledSecs.add(secKey); break;
+          }
+        }
+      }
+
+      const icons = { identitas:'id-card', mobilitas:'car', legalitas:'briefcase', pendidikan:'graduation-cap', sertifikasi:'award', pasfoto:'image' };
+
+      if(filledSecs.size > 0){
+        const activeSecs = Array.from(filledSecs).slice(0, 3);
+        htmlAkses = activeSecs.map(secKey => {
+          const def = SCHEMA[secKey];
+          return `<div class="doc-card" style="cursor:pointer;" data-action="nav" data-sec="${esc(secKey)}">
+            <div class="card-icon-wrap filled"><i data-lucide="${icons[secKey]||'folder'}" style="width:16px;height:16px;"></i></div>
+            <div class="card-label" style="margin-top:8px;">${esc(def.label)}</div>
+            <div class="card-hint">Ketuk untuk membuka kategori</div>
+          </div>`;
+        }).join('');
+      } else {
+        htmlAkses = `<div class="doc-card" style="cursor:pointer;" data-action="nav" data-sec="identitas">
+          <div class="card-icon-wrap filled"><i data-lucide="id-card" style="width:16px;height:16px;"></i></div>
+          <div class="card-label" style="margin-top:8px;">Identitas &amp; Kependudukan</div>
+          <div class="card-hint">Mulai simpan KTP, KK, atau NPWP</div>
+        </div>`;
+      }
     }
 
     container.innerHTML = `
@@ -669,7 +735,7 @@ const App = {
           <div style="font-size:0.82rem; color:var(--text-2); line-height:1.5;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);">${total}</strong> entri dokumen terenkripsi.</div>
         </div>
       </div>
-      <div class="subsection-title">Kategori Terisi (Akses Cepat)</div>
+      <div class="subsection-title">${isMobile ? 'Kategori Dokumen' : 'Kategori Terisi (Akses Cepat)'}</div>
       <div class="doc-grid">
         ${htmlAkses}
       </div>
