@@ -1187,30 +1187,66 @@ const App = {
       const fid=ls.files?.[0]?.id;
       if(!fid){ toast('Belum ada backup di Google Drive.','info'); return; }
 
-      fill.style.width='70%'; txt.textContent='Mengunduh data...';
+      fill.style.width='60%'; txt.textContent='Mengunduh data...';
       const getRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media&t=${Date.now()}`,{headers:{Authorization:`Bearer ${S.driveToken}`}});
       if(!getRes.ok) throw new Error('Gagal mengunduh dari server');
 
-      const parsed=JSON.parse(await getRes.text());
+      const parsed = JSON.parse(await getRes.text());
       const rec = parsed.encrypted;
       let plain = null;
+      let usedKey = S.key;
 
-      if(typeof rec === 'object' && rec.ct){
+      // 1. Coba buka langsung jika salt sama dengan sesi saat ini
+      if(typeof rec === 'object' && rec.ct && rec.salt === S.kdfSalt){
         plain = C.decWithKey(rec.ct, S.key, rec.iv);
       }
 
+      // 2. Jika beda repo/perangkat (salt berbeda), minta PIN backup & derive ulang pakai rec.salt
       if(!plain){
-        toast('PIN laci ini berbeda dengan saat backup di Drive. Gunakan fitur Impor Cadangan jika ingin migrasi PIN berbeda.','err',6000);
+        const backupPin = prompt('Masukkan PIN yang digunakan saat backup ke Google Drive:');
+        if(!backupPin){
+          toast('Restore dibatalkan.','info');
+          return;
+        }
+        fill.style.width='80%'; txt.textContent='Mendekripsi data...';
+        await new Promise(r => setTimeout(r, 30));
+
+        if(typeof rec === 'object' && rec.ct){
+          const res = C.dec(rec.ct, backupPin, rec.salt, rec.iv);
+          if(res){
+            plain = res.plain;
+            usedKey = res.key;
+          }
+        } else if(typeof rec === 'string'){
+          // Kompatibilitas backup versi lama (format OpenSSL string)
+          try{
+            const b = CryptoJS.AES.decrypt(rec, backupPin);
+            plain = b.toString(CryptoJS.enc.Utf8) || null;
+          }catch{ plain = null; }
+        }
+      }
+
+      if(!plain){
+        toast('PIN backup salah atau file di Google Drive rusak.','err',5000);
         return;
       }
 
       const meta = parsed.meta || {};
-      await DB.setMeta(meta);
-      await DB.setRaw(rec);
-      S.kdfSalt = rec.salt;
+      if(typeof rec === 'object' && rec.ct){
+        await DB.setMeta(meta);
+        await DB.setRaw(rec);
+        S.key = usedKey;
+        S.kdfSalt = rec.salt;
+      } else {
+        // Jika backup format lama, simpan ulang dengan enkripsi terbaru memakai S.key aktif
+        S.vault = JSON.parse(plain);
+        await DB.save();
+      }
 
-      S.vault=JSON.parse(plain); S.driveFileId=fid;
+      S.vault = JSON.parse(plain);
+      S.driveFileId = fid;
       fill.style.width='100%'; txt.textContent='Restore selesai!';
+      hideModal('m-drive');
       App.render(S.sec);
       toast('Data berhasil ditarik dari Google Drive!','ok');
     }catch(e){
