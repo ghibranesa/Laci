@@ -727,12 +727,14 @@ const App = {
       }
     }
 
+    const displayName = uName.includes('@') ? uName.split('@')[0] : uName;
+
     container.innerHTML = `
       <div class="home-hero">
         <img src="icon-512.png" alt="Laci" class="home-hero-avatar" />
-        <div style="min-width:0;">
-          <div style="font-size:clamp(1.08rem, 4.5vw, 1.35rem); font-weight:600; color:var(--text-1); margin-bottom:5px; overflow-wrap:break-word; line-height:1.3;">Halo, ${esc(uName)}!</div>
-          <div style="font-size:0.82rem; color:var(--text-2); line-height:1.5;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);">${total}</strong> entri dokumen terenkripsi.</div>
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:clamp(0.98rem, 4vw, 1.25rem); font-weight:600; color:var(--text-1); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;" title="Halo, ${esc(uName)}!">Halo, ${esc(displayName)}!</div>
+          <div style="font-size:0.8rem; color:var(--text-2); line-height:1.45;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);">${total}</strong> entri dokumen terenkripsi.</div>
         </div>
       </div>
       <div class="subsection-title">${isMobile ? 'Kategori Dokumen' : 'Kategori Terisi (Akses Cepat)'}</div>
