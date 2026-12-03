@@ -1,0 +1,20 @@
+{
+  "name": "Laci — Brankas Dokumen Pribadi",
+  "short_name": "Laci",
+  "description": "Laci dokumen digital terenkripsi, offline-first",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06090e",
+  "theme_color": "#06090e",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "lang": "id"
+}
