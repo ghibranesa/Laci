@@ -1,5 +1,5 @@
 /* Laci Service Worker — Auto-Update & Offline-First PWA */
-const CACHE = 'laci-v1.0';
+const CACHE = 'laci-v1.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const STATIC_ASSETS = [
   './vendor/lucide.min.js',
   './vendor/localforage.min.js',
   './vendor/crypto-js.min.js',
+  './vendor/gsap.min.js',
+  './vendor/lenis.min.js',
   'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap',
 ];
 

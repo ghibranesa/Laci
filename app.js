@@ -82,6 +82,15 @@ const SCHEMA = {
       { id:'foto_biru',  label:'Pasfoto Berlatar Biru',   type:'file', icon:'image', hint:'Format JPEG/PNG, latar biru' },
       { id:'foto_putih', label:'Pasfoto Berlatar Putih',  type:'file', icon:'image', hint:'Format JPEG/PNG, latar putih' },
     ]
+  },
+  akun: {
+    label   : 'Akun & Kredensial',
+    sub     : 'Daftar username & kata sandi akun digital',
+    note    : 'Berkas di sini ikut terenkripsi AES-256 dan ikut masuk ke cadangan .laci maupun Google Drive. Setelah terunggah, hapus salinan aslinya dari galeri, folder Unduhan, dan riwayat chat.',
+    docs: [
+      { id:'akun_pdf',  label:'Daftar Akun & Kata Sandi (PDF)',  type:'file', icon:'key-round', hint:'Dokumen PDF berisi username & password akun' },
+      { id:'akun_word', label:'Daftar Akun & Kata Sandi (Word)', type:'file', icon:'file-key',  hint:'Dokumen Word (.doc/.docx) berisi username & password akun' },
+    ]
   }
 };
 
@@ -89,8 +98,8 @@ const SCHEMA = {
 const MOBILE_GROUPS = {
   personal: {
     label: 'Personal',
-    sub  : 'Identitas kependudukan, kendaraan, dan pasfoto resmi',
-    secs : ['identitas', 'mobilitas', 'pasfoto']
+    sub  : 'Identitas kependudukan, kendaraan, pasfoto resmi, dan akun',
+    secs : ['identitas', 'mobilitas', 'pasfoto', 'akun']
   },
   profesional: {
     label: 'Profesional',
@@ -287,7 +296,7 @@ function flash(){
 }
 
 /* ═══ MODAL ═══ */
-function showModal(id){ const e=$(id); if(e){ e.style.display='flex'; setTimeout(()=>lucide.createIcons(),30); } }
+function showModal(id){ const e=$(id); if(e){ e.style.display='flex'; FX.modalIn(id); setTimeout(()=>lucide.createIcons(),30); } }
 function hideModal(id){ const e=$(id); if(e) e.style.display='none'; }
 
 /* ═══ UTILS ═══ */
@@ -334,10 +343,20 @@ function toB64(file){
 function readTxt(file){
   return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=e=>res(e.target.result); r.onerror=rej; r.readAsText(file); });
 }
+function guessMime(name='', type=''){
+  if(type) return type;
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  return ({
+    pdf :'application/pdf',
+    doc :'application/msword',
+    docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    png :'image/png', jpg:'image/jpeg', jpeg:'image/jpeg',
+  })[ext] || 'application/octet-stream';
+}
 function b64ToBlob(b64, fallbackMime='application/octet-stream'){
   const parts = b64.includes(',') ? b64.split(',') : [null, b64];
   const mimeMatch = parts[0]?.match(/:(.*?);/);
-  const mime = mimeMatch ? mimeMatch[1] : fallbackMime;
+  const mime = (mimeMatch && mimeMatch[1] !== 'application/octet-stream') ? mimeMatch[1] : fallbackMime;
   const bin = atob(parts[1]);
   const buf = new Uint8Array(bin.length);
   for(let i=0; i<bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -364,6 +383,116 @@ function initDrop(id,cb){
   el.addEventListener('dragleave',()=>el.classList.remove('over'));
   el.addEventListener('drop', e=>{ e.preventDefault(); el.classList.remove('over'); cb(Array.from(e.dataTransfer.files)); });
 }
+
+/* ═══ MOTION — GSAP + Lenis ═══
+ * Defensif: kalau GSAP/Lenis gagal dimuat atau pengguna memilih "reduce motion",
+ * semua fungsi di sini menjadi no-op dan Laci tetap berfungsi normal.
+ * Hanya animasi transform/opacity agar ringan di HP.
+ */
+const FX = (function(){
+  const mq     = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
+  const hasG   = () => typeof gsap !== 'undefined';
+  const canAni = () => hasG() && !mq.matches;
+  let lenis = null, resizeT = null;
+
+  function init(){
+    // Modal & sidebar punya scroll sendiri → jangan dibajak Lenis
+    document.querySelectorAll('.modal, #sidebar .sidebar-nav').forEach(el => el.setAttribute('data-lenis-prevent',''));
+
+    if(!canAni() || typeof Lenis === 'undefined') return;
+    const wrap = $('section-wrap'); if(!wrap) return;
+
+    try{
+      // Scroll container Laci adalah #section-wrap (bukan window).
+      // content = wrapper supaya padding bawah (bottom-nav) ikut terhitung di batas scroll.
+      lenis = new Lenis({
+        wrapper: wrap, content: wrap,
+        lerp: 0.1, wheelMultiplier: 0.9, smoothWheel: true,
+        // syncTouch dibiarkan false → di HP tetap pakai scroll native (lebih mulus di iOS PWA)
+      });
+      gsap.ticker.add(t => lenis && lenis.raf(t * 1000));
+      // JANGAN lagSmoothing(0): PBKDF2 (login/setup) memblokir main-thread beberapa detik tepat sebelum
+      // animasi masuk; tanpa lag-smoothing GSAP menganggap waktu itu sudah berlalu & animasi loncat ke akhir.
+
+      // Konten section dirender ulang lewat innerHTML → hitung ulang tinggi scroll
+      new MutationObserver(() => {
+        clearTimeout(resizeT);
+        resizeT = setTimeout(() => lenis && lenis.resize(), 80);
+      }).observe(wrap, { childList:true, subtree:true });
+    }catch(err){
+      console.warn('Laci: Lenis gagal diinisialisasi, memakai scroll native.', err);
+      lenis = null;
+    }
+  }
+
+  function toTop(){
+    if(lenis) lenis.scrollTo(0, { immediate:true, force:true });
+    else { const w = $('section-wrap'); if(w) w.scrollTop = 0; }
+  }
+
+  /* Masuk section: kartu muncul bergantian */
+  function enter(secId){
+    const c = $('sec-' + secId); if(!c) return;
+    toTop();
+    if(!canAni()) return;
+
+    const items = c.querySelectorAll('.home-hero, .subsection-title, .sec-note, .doc-card, .cv-item');
+    if(items.length){
+      gsap.killTweensOf(items);
+      // .doc-card punya CSS transition di transform → matikan selama animasi agar tidak "dobel ease"
+      gsap.fromTo(items,
+        { autoAlpha:0, y:18, transition:'none' },
+        { autoAlpha:1, y:0, duration:.55, ease:'power3.out',
+          stagger:{ amount:.35 },            // total jeda dibatasi, jumlah kartu berapa pun
+          clearProps:'transform,opacity,visibility,transition',
+          overwrite:'auto' });
+    }
+
+    c.querySelectorAll('[data-count]').forEach(el => {
+      const n = Number(el.dataset.count) || 0;
+      if(!n) return;
+      const o = { v:0 };
+      gsap.to(o, { v:n, duration:.9, ease:'power2.out', delay:.15,
+        onUpdate:() => { el.textContent = Math.round(o.v); },
+        onComplete:() => { el.textContent = n; } });
+    });
+  }
+
+  /* Modal: overlay fade + panel naik (HP) / zoom halus (desktop) */
+  function modalIn(id){
+    if(!canAni()) return;
+    const ov = $(id); if(!ov) return;
+    const m  = ov.querySelector('.modal'); if(!m) return;
+    const sheet = window.matchMedia('(max-width: 599px)').matches;
+    gsap.killTweensOf([ov, m]);
+    gsap.fromTo(ov, { opacity:0 }, { opacity:1, duration:.22, ease:'power1.out', clearProps:'opacity' });
+    gsap.fromTo(m,
+      sheet ? { yPercent:14, opacity:0 } : { y:20, scale:.97, opacity:0 },
+      { yPercent:0, y:0, scale:1, opacity:1, duration:.42, ease:'power3.out', clearProps:'transform,opacity' });
+  }
+
+  /* Layar PIN */
+  function pinIn(){
+    if(!canAni()) return;
+    const card = document.querySelector('#screen-pin .pin-card'); if(!card) return;
+    gsap.killTweensOf(card);
+    gsap.fromTo(card, { y:26, scale:.96, autoAlpha:0 },
+      { y:0, scale:1, autoAlpha:1, duration:.7, ease:'power3.out', clearProps:'transform,opacity,visibility' });
+  }
+
+  /* Setelah login: topbar, sidebar, dan bottom-nav masuk */
+  function appIn(){
+    if(!canAni()) return;
+    const clear = 'transform,opacity,visibility';
+    gsap.fromTo('#topbar', { autoAlpha:0, y:-14 }, { autoAlpha:1, y:0, duration:.5, ease:'power3.out', clearProps:clear });
+    gsap.fromTo('#sidebar .sidebar-brand, #sidebar .nav-section-label, #sidebar .nav-item',
+      { autoAlpha:0, x:-14 },
+      { autoAlpha:1, x:0, duration:.5, ease:'power3.out', stagger:{ amount:.4 }, clearProps:clear });
+    gsap.fromTo('#mobile-bottom-nav', { autoAlpha:0, y:24 }, { autoAlpha:1, y:0, duration:.5, delay:.15, ease:'power3.out', clearProps:clear });
+  }
+
+  return { init, enter, modalIn, pinIn, appIn, toTop };
+})();
 
 /* ═══ EVENT DELEGATION ═══ */
 function bindEvents() {
@@ -439,6 +568,7 @@ function registerAutoUpdateSW() {
 /* ═══ INIT ═══ */
 async function init(){
   await DB.init();
+  FX.init();
   bindEvents();
   registerAutoUpdateSW();
   lucide.createIcons();
@@ -472,6 +602,8 @@ async function init(){
     lp.addEventListener('keydown',e=>{ if(e.key==='Enter') App.login(); });
     lp.focus();
   }
+
+  FX.pinIn();
 
   initDrop('mdoc-drop', files=>files.forEach(f=>App._queueFile(f)));
   initDrop('imp-drop',  files=>{ if(files[0]) App._setImpFile(files[0]); });
@@ -588,6 +720,7 @@ const App = {
     hidePinLoading('login');
     clearErr($('l-err'));
     lucide.createIcons();
+    FX.pinIn();
     toast('Laci dikunci.','info');
   },
 
@@ -596,6 +729,7 @@ const App = {
     $('app').style.display='flex';
     S.loggedIn=true;
     App.nav('home', document.querySelector('.nav-item[data-sec="home"]'));
+    FX.appIn();
     setTimeout(()=>lucide.createIcons(),80);
   },
 
@@ -622,6 +756,7 @@ const App = {
     $('sec-title').textContent=m?.label||secId;
     $('sec-sub').textContent=m?.sub||'';
     App.render(secId);
+    FX.enter(secId);
     App.closeSidebar();
     setTimeout(()=>lucide.createIcons(),60);
   },
@@ -648,6 +783,7 @@ const App = {
         }
         return `
           <div class="subsection-title">${esc(subSchema.label)}</div>
+          ${App._note(subSchema)}
           <div class="doc-grid">${subSchema.docs.map(d => App._card(d)).join('')}</div>
         `;
       }).join('');
@@ -662,9 +798,14 @@ const App = {
     } else if(secId==='legalitas'){
       App._renderLegalitas(container, schema);
     } else {
-      container.innerHTML=`<div class="doc-grid">${schema.docs.map(d=>App._card(d)).join('')}</div>`;
+      container.innerHTML=`${App._note(schema)}<div class="doc-grid">${schema.docs.map(d=>App._card(d)).join('')}</div>`;
     }
     setTimeout(()=>lucide.createIcons(),40);
+  },
+
+  _note(schema){
+    if(!schema?.note) return '';
+    return `<div class="sec-note"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg><div>${esc(schema.note)}</div></div>`;
   },
 
   _renderHome(container){
@@ -676,7 +817,7 @@ const App = {
     if(isMobile){
       const icons = { personal:'id-card', profesional:'briefcase' };
       const subHints = {
-        personal   : 'KTP, KK, NPWP, BPJS, SIM, STNK & Pasfoto',
+        personal   : 'KTP, KK, NPWP, BPJS, SIM, STNK, Pasfoto & Akun',
         profesional: 'CV, SKCK, Ijazah, Transkrip & Sertifikasi'
       };
       htmlAkses = ['personal', 'profesional'].map(gKey => {
@@ -706,7 +847,7 @@ const App = {
         }
       }
 
-      const icons = { identitas:'id-card', mobilitas:'car', legalitas:'briefcase', pendidikan:'graduation-cap', sertifikasi:'award', pasfoto:'image' };
+      const icons = { identitas:'id-card', mobilitas:'car', legalitas:'briefcase', pendidikan:'graduation-cap', sertifikasi:'award', pasfoto:'image', akun:'key-round' };
 
       if(filledSecs.size > 0){
         const activeSecs = Array.from(filledSecs).slice(0, 3);
@@ -734,7 +875,7 @@ const App = {
         <img src="icon-512.png" alt="Laci" class="home-hero-avatar" />
         <div style="min-width:0; flex:1;">
           <div style="font-size:clamp(0.98rem, 4vw, 1.25rem); font-weight:600; color:var(--text-1); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;" title="Halo, ${esc(uName)}!">Halo, ${esc(displayName)}!</div>
-          <div style="font-size:0.8rem; color:var(--text-2); line-height:1.45;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);">${total}</strong> entri dokumen terenkripsi.</div>
+          <div style="font-size:0.8rem; color:var(--text-2); line-height:1.45;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);" data-count="${total}">${total}</strong> entri dokumen terenkripsi.</div>
         </div>
       </div>
       <div class="subsection-title">${isMobile ? 'Kategori Dokumen' : 'Kategori Terisi (Akses Cepat)'}</div>
@@ -921,8 +1062,10 @@ const App = {
   async _queueFile(file){
     const MAX=15*1024*1024;
     if(file.size>MAX){ toast(`${file.name} terlalu besar (maks. 15 MB)`,'err'); return; }
-    const b64=await toB64(file);
-    S.pfiles.push({name:file.name,b64,mime:file.type,tags:[]});
+    const mime=guessMime(file.name,file.type);
+    let b64=await toB64(file);
+    if(!file.type) b64=b64.replace(/^data:[^;,]*/, 'data:'+mime);   // browser tak mengenali tipe → pakai hasil tebakan ekstensi
+    S.pfiles.push({name:file.name,b64,mime,tags:[]});
 
     if(S.pfiles.length===1){
       $('mdoc-preview').style.display='block';
@@ -994,6 +1137,12 @@ const App = {
   preview(id){
     const files=S.vault[id]?.files; if(!files?.length) return;
     const f=files[0];
+    const mime=(f.mime||'').toLowerCase();
+    if(!(mime==='application/pdf' || mime.startsWith('image/'))){
+      dlB64(f.b64,f.name,f.mime);
+      toast('Format ini tidak bisa dipratinjau di browser, file diunduh.','info',3500);
+      return;
+    }
     const blob = b64ToBlob(f.b64, f.mime || 'application/octet-stream');
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener,noreferrer');
@@ -1248,6 +1397,10 @@ const App = {
 
   async driveRestore(){
     if(!S.driveToken){ toast('Login Google terlebih dahulu.','err'); return; }
+    const localCount = Object.keys(S.vault||{}).length;
+    if(localCount && !confirm(`Restore akan MENGGANTI seluruh isi Laci di perangkat ini (${localCount} entri) dengan data dari Google Drive.\n\nEntri yang belum pernah di-backup akan hilang. Lanjutkan?`)){
+      toast('Restore dibatalkan.','info'); return;
+    }
     const p=$('drive-prog'),fill=$('drive-prog-fill'),txt=$('drive-prog-txt');
     p.style.display='block'; fill.style.width='30%'; txt.textContent='Mencari backup...';
     try{
