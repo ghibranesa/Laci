@@ -1,5 +1,5 @@
 /**
- * Laci app.js — v1.0 (rebranded, IV-fixed, hardened & auto-updating PWA)
+ * Laci app.js - v1.0 (rebranded, IV-fixed, hardened & auto-updating PWA)
  * PWA + AES-256-CBC (explicit random IV) + PBKDF2(300k) + IndexedDB/localStorage + Google Drive
  */
 
@@ -69,9 +69,9 @@ const SCHEMA = {
     sub     : 'Sertifikat kompetensi dan kemampuan bahasa',
     docs: [
       { id:'sertif_komp', label:'Sertifikat Kompetensi Keahlian',             type:'file', icon:'award',     hint:'Sertifikat uji kompetensi' },
-      { id:'toeic_tepps', label:'Sertifikat Test of English for International Communication — TEPPS (TOEIC TEPPS)', type:'file', icon:'languages', hint:'Sertifikat TOEIC TEPPS' },
-      { id:'toeic_smk',   label:'Sertifikat Test of English for International Communication — SMK (TOEIC SMK)',     type:'file', icon:'languages', hint:'Sertifikat TOEIC SMK' },
-      { id:'toefl_smk',   label:'Sertifikat Test of English as a Foreign Language — SMK (TOEFL SMK)',              type:'file', icon:'languages', hint:'Sertifikat TOEFL SMK' },
+      { id:'toeic_tepps', label:'Sertifikat Test of English for International Communication - TEPPS (TOEIC TEPPS)', type:'file', icon:'languages', hint:'Sertifikat TOEIC TEPPS' },
+      { id:'toeic_smk',   label:'Sertifikat Test of English for International Communication - SMK (TOEIC SMK)',     type:'file', icon:'languages', hint:'Sertifikat TOEIC SMK' },
+      { id:'toefl_smk',   label:'Sertifikat Test of English as a Foreign Language - SMK (TOEFL SMK)',              type:'file', icon:'languages', hint:'Sertifikat TOEFL SMK' },
     ]
   },
   pasfoto: {
@@ -384,7 +384,7 @@ function initDrop(id,cb){
   el.addEventListener('drop', e=>{ e.preventDefault(); el.classList.remove('over'); cb(Array.from(e.dataTransfer.files)); });
 }
 
-/* ═══ MOTION — GSAP + Lenis ═══
+/* ═══ MOTION - GSAP + Lenis ═══
  * Defensif: kalau GSAP/Lenis gagal dimuat atau pengguna memilih "reduce motion",
  * semua fungsi di sini menjadi no-op dan Laci tetap berfungsi normal.
  * Hanya animasi transform/opacity agar ringan di HP.
@@ -874,7 +874,7 @@ const App = {
       <div class="home-hero">
         <img src="icon-512.png" alt="Laci" class="home-hero-avatar" />
         <div style="min-width:0; flex:1;">
-          <div style="font-size:clamp(0.98rem, 4vw, 1.25rem); font-weight:600; color:var(--text-1); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;" title="Halo, ${esc(uName)}!">Halo, ${esc(displayName)}!</div>
+          <div class="ff-head" style="font-size:clamp(0.98rem, 4vw, 1.25rem); font-weight:600; color:var(--text-1); margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25;" title="Halo, ${esc(uName)}!">Halo, ${esc(displayName)}!</div>
           <div style="font-size:0.8rem; color:var(--text-2); line-height:1.45;">Laci terkunci aman secara offline. Saat ini tersimpan <strong style="color:var(--accent-2);" data-count="${total}">${total}</strong> entri dokumen terenkripsi.</div>
         </div>
       </div>

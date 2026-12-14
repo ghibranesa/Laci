@@ -1,5 +1,5 @@
-/* Laci Service Worker — Auto-Update & Offline-First PWA */
-const CACHE = 'laci-v1.1';
+/* Laci Service Worker - Auto-Update & Offline-First PWA */
+const CACHE = 'laci-v1.2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ const STATIC_ASSETS = [
   './vendor/crypto-js.min.js',
   './vendor/gsap.min.js',
   './vendor/lenis.min.js',
-  'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap',
+  'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap',
 ];
 
 self.addEventListener('install', e => {
@@ -36,7 +36,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = e.request.url;
 
-  /* Google APIs — network only */
+  /* Google APIs - network only */
   if (url.includes('googleapis.com') || url.includes('accounts.google.com')) {
     return;
   }
